@@ -83,6 +83,10 @@ Portside makes no network requests. It does not phone home, check for updates or
 - A firewall that blocks incoming connections can make a reachable port safe in practice. Portside shows whether the macOS firewall is on, but rates each port on what it is bound to.
 - "Open in browser" assumes plain HTTP on localhost, which is right for nearly every dev server but not for one that only speaks HTTPS.
 
+## Contributing
+
+Pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); security reports go through [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
