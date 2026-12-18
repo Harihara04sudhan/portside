@@ -1,0 +1,60 @@
+# Contributing to Portside
+
+Thanks for helping. Bug reports, new server recognisers and fixes are all welcome.
+
+## Ground rules
+
+- `main` is protected. Every change goes through a pull request, and a maintainer reviews it before it merges. Direct pushes to `main` are blocked.
+- CI must pass: it builds the package, runs the tests, builds the app bundle and runs the CLI.
+- Keep pull requests small and focused on one change. A short description of what changed and why is enough.
+- Portside makes no network requests and must stay that way. Pull requests that add telemetry, update checks or any outbound connection will not be merged.
+- No new dependencies without discussing it in an issue first. The project builds with Xcode or the Command Line Tools alone.
+
+## Getting started
+
+You need macOS 14 or later and Xcode or the Command Line Tools.
+
+```sh
+git clone https://github.com/Harihara04sudhan/portside.git
+cd portside
+make test       # swift test
+make app        # build.noindex/Portside.app
+make run        # build and open the app
+swift run portside --exposed
+```
+
+## How the code is laid out
+
+| Path | What it holds |
+|---|---|
+| `Sources/PortCore` | Pure rules with no system calls: address scope, the catalog of servers, classification, risk, project lookup, netstat parsing, filtering and formatting. |
+| `Sources/PortProbe` | Reads the machine: libproc for sockets and processes, netstat for processes libproc may not read, and the guarded stop. |
+| `Sources/PortsideCLI` | The `portside` command. |
+| `Sources/PortsideApp` | The SwiftUI menu bar app. |
+| `Tests/PortCoreTests` | Unit tests with plain values. |
+| `Tests/PortProbeTests` | Tests against real loopback sockets and a real child process. |
+
+## Teaching Portside about a new server
+
+Most contributions are a new entry in `Sources/PortCore/Catalog.swift`:
+
+- A **framework** (a dev server started from a project) is recognised by words in its command line. Add a `Framework` with its label, the words that identify it, and the exact flag or setting that makes it listen on `127.0.0.1` only.
+- A **service** (a database, model server or similar) is recognised by its process name. Add a `Service` with a risk level for when it is reachable from the network, one sentence on why, and the fix.
+
+Then add a test case to `Tests/PortCoreTests/CoreTests.swift`, usually one more line in `recognisesFrameworks`. Risk levels follow one rule: `high` when an exposed instance gives away code execution or data by default, `warning` when it is reachable but has some protection, `notice` when it is expected or harmless.
+
+## Style
+
+- Follow the existing code: Swift 6 language mode, no force unwraps outside tests and fixed regexes, doc comments that say why rather than what.
+- User-facing text is plain and specific. Say what is wrong and what to type to fix it.
+- Screenshots in `docs/` are drawn from invented sample data with `make snapshot`. Never commit a screenshot of a real machine.
+
+## Reporting bugs
+
+Open an issue with your macOS version, what you expected and what you saw. Output of `portside --json` for the affected port helps, but check it first: it contains command lines and folder paths from your machine.
+
+Security problems go through the process in [SECURITY.md](SECURITY.md), not public issues.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
