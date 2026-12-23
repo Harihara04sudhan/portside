@@ -13,6 +13,8 @@ extension EnvironmentValues {
 struct PanelView: View {
     @Environment(Monitor.self) private var monitor
     @Environment(\.isSnapshot) private var isSnapshot
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var query = ""
     @State private var expanded: String?
 
@@ -48,64 +50,82 @@ struct PanelView: View {
     // MARK: Header and search
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Portside").font(.system(size: 13, weight: .semibold))
-                headline.font(.system(size: 11))
+                Text("Portside").font(Style.title)
+                Text(headline).font(Style.detail).foregroundStyle(.secondary)
             }
             Spacer()
             if let message = monitor.message {
                 Text(message)
-                    .font(.system(size: 11))
+                    .font(Style.detail)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 220, alignment: .trailing)
                     .transition(.opacity)
+            } else {
+                status
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Style.gutter)
         .padding(.top, 12)
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
     }
 
-    private var headline: Text {
+    private var headline: String {
         let summary = monitor.summary
         var parts = ["\(summary.total) listening"]
         if summary.devServers > 0 { parts.append("\(summary.devServers) dev \(summary.devServers == 1 ? "server" : "servers")") }
-        var text = Text(parts.joined(separator: " \u{00B7} ")).foregroundStyle(.secondary)
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    /// The one thing to know at a glance: does anything need a look. Symbol and words, not colour alone.
+    @ViewBuilder private var status: some View {
         let attention = monitor.attention.count
         if attention > 0 {
-            text = text + Text(" \u{00B7} ").foregroundStyle(.secondary)
-                + Text("\(attention) \(attention == 1 ? "needs" : "need") a look").foregroundStyle(riskColor(monitor.worstRisk)).fontWeight(.medium)
+            let tint = riskColor(monitor.worstRisk)
+            statusPill("\(attention) \(attention == 1 ? "needs" : "need") a look", riskSymbol(monitor.worstRisk), symbolTint: tint, text: Style.text(tint, contrast), fill: tint.opacity(0.16))
+        } else if monitor.lastScan != nil {
+            statusPill("No warnings", "checkmark.circle.fill", symbolTint: .green, text: .secondary, fill: Color.primary.opacity(0.06))
         }
-        return text
+    }
+
+    private func statusPill(_ title: String, _ symbol: String, symbolTint: Color, text: Color, fill: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).foregroundStyle(symbolTint).accessibilityHidden(true)
+            Text(title).foregroundStyle(text)
+        }
+        .font(Style.detail.weight(.semibold))
+        .padding(.horizontal, 9)
+        .frame(height: Style.controlHeight + 2)
+        .background(fill, in: .capsule)
     }
 
     private var search: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.tertiary).font(.system(size: 12))
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(Style.prose).accessibilityHidden(true)
             if isSnapshot {
-                Text("Port, app or project").foregroundStyle(.tertiary).font(.system(size: 12))
+                Text("Port, app or project").foregroundStyle(.tertiary).font(.body)
                 Spacer()
             } else {
                 TextField("Port, app or project", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12))
+                    .font(.body)
                     .focused($searchFocused)
                     .onSubmit(openSingleMatch)
                 if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Clear")
+                    Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.tertiary)
+                        .help("Clear")
                 }
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
+        .frame(height: 28)
+        .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: Style.cardRadius))
         .padding(.horizontal, 12)
         .padding(.bottom, 10)
     }
@@ -130,8 +150,9 @@ struct PanelView: View {
             let rest = listeners.filter { item in !attention.contains { $0.id == item.id } }
             VStack(alignment: .leading, spacing: 0) {
                 if !attention.isEmpty {
-                    sectionTitle("Reachable from your network", tint: riskColor(attention.map(\.risk).max() ?? .warning))
-                    ForEach(attention) { row($0, highlighted: true) }
+                    let worst = attention.map(\.risk).max() ?? .warning
+                    sectionTitle("Reachable from your network", count: attention.count, tint: Style.text(riskColor(worst), contrast))
+                    VStack(spacing: 4) { ForEach(attention) { row($0, highlighted: true) } }
                 }
                 ForEach(Kind.allCases, id: \.self) { kind in
                     let members = rest.filter { $0.kind == kind }
@@ -139,7 +160,7 @@ struct PanelView: View {
                         if kind == .system && query.isEmpty {
                             systemSection(members)
                         } else {
-                            sectionTitle(kind.title)
+                            sectionTitle(kind.title, count: members.count)
                             if kind == .devServer {
                                 // Each dev server is its own thing, even when several run on node.
                                 ForEach(members) { row($0) }
@@ -156,50 +177,56 @@ struct PanelView: View {
     @ViewBuilder private var empty: some View {
         VStack(spacing: 6) {
             if let port = UInt16(query.trimmingCharacters(in: CharacterSet(charactersIn: " :"))) {
-                Image(systemName: "checkmark.circle").font(.system(size: 22)).foregroundStyle(.green)
-                Text("Port \(port) is free").font(.system(size: 12, weight: .medium))
+                Image(systemName: "checkmark.circle").font(.title).foregroundStyle(.green).accessibilityHidden(true)
+                Text("Port \(port) is free").font(Style.label)
             } else if monitor.lastScan == nil {
                 ProgressView().controlSize(.small)
             } else {
-                Text(query.isEmpty ? "Nothing is listening" : "Nothing matches").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(query.isEmpty ? "Nothing is listening" : "Nothing matches").font(Style.prose).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
     }
 
-    private func sectionTitle(_ title: String, tint: Color = .secondary) -> some View {
-        Text(title.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(0.6)
+    private func sectionTitle(_ title: String, count: Int, tint: Color = .secondary) -> some View {
+        sectionLabel(title, count: count)
             .foregroundStyle(tint)
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
+            .padding(.horizontal, Style.gutter)
+            .padding(.top, 14)
+            .padding(.bottom, 5)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func sectionLabel(_ title: String, count: Int) -> some View {
+        HStack(spacing: 5) {
+            Text(title)
+            Text("\(count)").fontWeight(.regular).opacity(0.6).monospacedDigit()
+            Spacer()
+        }
+        .font(Style.section)
     }
 
     /// macOS listeners start folded: they are expected, and there can be many.
     @ViewBuilder private func systemSection(_ members: [Listener]) -> some View {
         Button {
-            withAnimation(.easeOut(duration: 0.15)) { showSystem.toggle() }
+            animate { showSystem.toggle() }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .rotationEffect(.degrees(showSystem ? 90 : 0))
-                Text(Kind.system.title.uppercased())
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.6)
-                Text("\(members.count)").font(.system(size: 10)).foregroundStyle(.tertiary)
-                Spacer()
+                    .accessibilityHidden(true)
+                sectionLabel(Kind.system.title, count: members.count)
             }
             .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
+        .accessibilityValue(showSystem ? "Expanded" : "Collapsed")
+        .padding(.horizontal, Style.gutter)
+        .padding(.top, 14)
+        .padding(.bottom, 5)
         if showSystem { grouped(members) }
     }
 
@@ -222,28 +249,32 @@ struct PanelView: View {
         let processes = Set(items.map(\.pid)).count
         return VStack(spacing: 0) {
             Button {
-                withAnimation(.easeOut(duration: 0.15)) {
+                animate {
                     if open { openGroups.remove(label) } else { openGroups.insert(label) }
                 }
             } label: {
                 HStack(spacing: 10) {
+                    // Sits in the port column, in the same chip, so the rows stay aligned.
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.tertiary)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(open ? 90 : 0))
-                        .frame(width: 46, alignment: .leading)
+                        .frame(width: Style.portWidth, height: Style.controlHeight)
+                        .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: Style.chipRadius))
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(label).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                        Text(label).font(Style.label).lineLimit(1)
                         Text("\(items.count) ports \u{00B7} \(processes) \(processes == 1 ? "process" : "processes")")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                            .font(Style.detail).foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Style.gutter)
                 .padding(.vertical, 6)
-                .contentShape(Rectangle())
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
             if open { ForEach(items) { row($0, indent: true) } }
         }
     }
@@ -255,11 +286,14 @@ struct PanelView: View {
             highlighted: highlighted,
             indent: indent,
             toggle: {
-                withAnimation(.easeOut(duration: 0.15)) {
-                    expanded = expanded == listener.id ? nil : listener.id
-                }
+                animate { expanded = expanded == listener.id ? nil : listener.id }
             }
         )
+    }
+
+    /// Folding and unfolding is a short ease, or instant when the user has asked for less motion.
+    private func animate(_ change: () -> Void) {
+        if reduceMotion { change() } else { withAnimation(.easeOut(duration: 0.15), change) }
     }
 
     // MARK: Footer
@@ -269,23 +303,21 @@ struct PanelView: View {
             firewallNote
             Spacer()
             if isSnapshot {
-                Image(systemName: "gearshape").foregroundStyle(.secondary)
+                Image(systemName: "arrow.clockwise").foregroundStyle(.secondary).frame(width: 24)
+                Image(systemName: "gearshape").foregroundStyle(.secondary).frame(width: 24)
             } else {
-                Button {
-                    monitor.refresh()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .help("Scan now")
-                .keyboardShortcut("r")
+                Button("Scan now", systemImage: "arrow.clockwise") { monitor.refresh() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(IconButtonStyle())
+                    .help("Scan now")
+                    .keyboardShortcut("r")
                 settingsMenu
             }
         }
-        .font(.system(size: 11))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .font(Style.detail)
+        .padding(.leading, Style.gutter)
+        .padding(.trailing, 10)
+        .padding(.vertical, 7)
     }
 
     @ViewBuilder private var firewallNote: some View {
@@ -315,20 +347,11 @@ struct PanelView: View {
             Button("Quit Portside") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         } label: {
-            Image(systemName: "gearshape")
+            Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
         .foregroundStyle(.secondary)
-    }
-}
-
-func riskColor(_ risk: Risk) -> Color {
-    switch risk {
-    case .high: .red
-    case .warning: .orange
-    case .notice: .secondary
-    case .none: .secondary
     }
 }

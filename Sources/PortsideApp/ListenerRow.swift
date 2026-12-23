@@ -19,58 +19,66 @@ struct ListenerRow: View {
             summary
             if expanded { details }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 7)
-                .fill(background)
-                .padding(.horizontal, 6)
-        )
+        .background(card)
+        .padding(.horizontal, Style.inset)
         .onHover { hovering = $0 }
     }
 
-    private var background: Color {
-        if expanded { return Color.primary.opacity(0.07) }
-        if hovering { return Color.primary.opacity(0.045) }
-        if highlighted { return riskColor(listener.risk).opacity(0.08) }
-        return .clear
+    /// The colour that marks this listener's exposure, grey once the user has said it is expected.
+    private var tint: Color {
+        monitor.isExpected(listener) ? .secondary : riskColor(listener.risk == .none ? .notice : listener.risk)
+    }
+
+    /// A listener that needs a look keeps its tinted, outlined card whether or not it is open.
+    @ViewBuilder private var card: some View {
+        let shape = RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous)
+        if highlighted {
+            shape.fill(tint.opacity(hovering ? 0.13 : 0.09))
+                .overlay(shape.strokeBorder(tint.opacity(0.32), lineWidth: 1))
+        } else {
+            shape.fill(Color.primary.opacity(expanded ? 0.06 : hovering ? 0.045 : 0))
+        }
     }
 
     // MARK: Summary line
 
-    private var summary: some View {
-        HStack(spacing: 10) {
-            Text(verbatim: String(listener.port))
-                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(monitor.isStopping(listener) ? Color.secondary : Color.primary)
-                .frame(width: 46, alignment: .leading)
-                .padding(.leading, indent ? 12 : 0)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(listener.label).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-                    if listener.scope.isExposed { reachBadge }
-                }
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            Spacer(minLength: 4)
-            trailing
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: toggle)
-    }
+    private var showActions: Bool { (hovering || expanded) && !isSnapshot }
 
-    private var reachBadge: some View {
-        let tint = monitor.isExpected(listener) ? Color.secondary : riskColor(listener.risk == .none ? .notice : listener.risk)
-        return Text(listener.scope == .all ? "network" : "one network")
-            .font(.system(size: 9.5, weight: .semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(Capsule().strokeBorder(tint.opacity(0.55), lineWidth: 0.8))
+    private var summary: some View {
+        HStack(spacing: 6) {
+            // A button, not a tap gesture, so the keyboard and VoiceOver can open a row too.
+            Button(action: toggle) {
+                HStack(spacing: 10) {
+                    PortChip(port: listener.port, tint: highlighted ? tint : nil, dimmed: monitor.isStopping(listener))
+                        .padding(.leading, indent ? 12 : 0)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text(listener.label).font(Style.label).lineLimit(1)
+                            if listener.scope.isExposed { ReachBadge(scope: listener.scope, tint: tint) }
+                        }
+                        Text(subtitle)
+                            .font(Style.detail)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 4)
+                    if !showActions, let uptime = Format.uptime(since: listener.process?.startDate) {
+                        Text(uptime)
+                            .font(Style.detail.monospacedDigit())
+                            .foregroundStyle(.tertiary)
+                            .accessibilityLabel("Running for \(uptime)")
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .accessibilityHint("Shows details and actions")
+            if showActions { actions }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
     }
 
     private var subtitle: String {
@@ -85,16 +93,6 @@ struct ListenerRow: View {
         return parts.joined(separator: " \u{00B7} ")
     }
 
-    @ViewBuilder private var trailing: some View {
-        if (hovering || expanded) && !isSnapshot {
-            actions
-        } else if let uptime = Format.uptime(since: listener.process?.startDate) {
-            Text(uptime)
-                .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.tertiary)
-        }
-    }
-
     // MARK: Actions
 
     private var canStop: Bool {
@@ -106,13 +104,13 @@ struct ListenerRow: View {
     private var actions: some View {
         HStack(spacing: 2) {
             if listener.looksLikeHTTP {
-                iconButton("safari", help: "Open http://localhost:\(listener.port)") { monitor.open(listener) }
+                iconButton("Open in browser", "safari", help: "Open http://localhost:\(listener.port)") { monitor.open(listener) }
             }
-            iconButton("doc.on.doc", help: "Copy localhost:\(listener.port)") {
+            iconButton("Copy address", "doc.on.doc", help: "Copy localhost:\(listener.port)") {
                 monitor.copy("http://localhost:\(listener.port)", note: "Copied localhost:\(listener.port)")
             }
             if folder != nil {
-                iconButton("folder", help: "Show the project in Finder") { monitor.reveal(listener) }
+                iconButton("Show in Finder", "folder", help: "Show the project in Finder") { monitor.reveal(listener) }
             }
             if canStop { stopButton }
         }
@@ -121,84 +119,85 @@ struct ListenerRow: View {
     @ViewBuilder private var stopButton: some View {
         if monitor.isStubborn(listener) {
             Button("Force stop") { monitor.stop(listener, force: true) }
-                .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2.5)
-                .background(Capsule().fill(Color.red))
+                .buttonStyle(DangerButtonStyle(strong: true))
                 .help("Send SIGKILL")
         } else if confirmStop {
             Button("Stop") {
                 confirmStop = false
                 monitor.stop(listener)
             }
-            .buttonStyle(.plain)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2.5)
-            .background(Capsule().fill(Color.red.opacity(0.85)))
+            .buttonStyle(DangerButtonStyle())
             .help("Send SIGTERM to \(listener.processName) (pid \(listener.pid))")
             .onAppear {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { confirmStop = false }
             }
         } else {
-            iconButton("stop.circle", help: "Stop \(listener.processName)") { confirmStop = true }
+            iconButton("Stop", "stop.circle", help: "Stop \(listener.processName)") { confirmStop = true }
                 .disabled(monitor.isStopping(listener))
         }
     }
 
-    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12))
-                .frame(width: 24, height: 22)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .help(help)
+    /// The title is hidden but kept, so VoiceOver reads a name instead of a symbol.
+    private func iconButton(_ title: String, _ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(IconButtonStyle())
+            .help(help)
     }
 
     // MARK: Details
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if listener.scope.isExposed && !listener.riskReason.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(listener.riskReason)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(monitor.isExpected(listener) ? Color.secondary : riskColor(listener.risk == .none ? .notice : listener.risk))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let fix = listener.fix {
-                        Text(markdown(fix))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
-                    }
-                }
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            if listener.scope.isExposed && !listener.riskReason.isEmpty { advice }
             if let command = Format.command(listener.process, home: home) {
                 Text(command)
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(Style.code)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: Style.chipRadius))
+                    .accessibilityLabel("Command: \(command)")
             }
             facts
             buttons
         }
-        .padding(.leading, 70 + (indent ? 12 : 0))
-        .padding(.trailing, 14)
+        .padding(.leading, 8 + (indent ? 12 : 0))
+        .padding(.trailing, 8)
+        .padding(.top, 4)
         .padding(.bottom, 10)
-        .padding(.top, 2)
+    }
+
+    /// Why it matters, then what to do. The text stays in the primary colour so it is easy to
+    /// read; the symbol and its colour carry the severity.
+    private var advice: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            adviceLine(riskSymbol(listener.risk), tint: tint, Text(listener.riskReason))
+            if let fix = listener.fix {
+                adviceLine("wrench.adjustable.fill", tint: .secondary, Text(inlineCode(fix)).textSelection(.enabled))
+            }
+        }
+    }
+
+    private func adviceLine(_ symbol: String, tint: Color, _ text: some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol)
+                .font(Style.detail)
+                .foregroundStyle(tint)
+                .frame(width: 14)
+                .accessibilityHidden(true)
+            text
+                .font(Style.prose)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var facts: some View {
-        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
             fact("Listens on", listener.addresses.joined(separator: ", "))
             fact("Reach", Format.scope(listener.scope))
             fact("Process", "\(listener.processName), pid \(listener.pid)")
@@ -206,46 +205,62 @@ struct ListenerRow: View {
             if let uptime = Format.uptime(since: listener.process?.startDate) { fact("Running", uptime) }
             if let lan = monitor.lanURL(listener) { fact("From a phone", lan) }
         }
-        .font(.system(size: 11))
+        .font(Style.detail)
+        .padding(.horizontal, 8)
     }
 
     private func fact(_ name: String, _ value: String) -> some View {
         GridRow {
-            Text(name).foregroundStyle(.tertiary)
-            Text(value).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+            Text(name).foregroundStyle(.secondary)
+            Text(value).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
         }
     }
 
+    /// With symbols when they fit, without when the row would overflow.
     private var buttons: some View {
+        ViewThatFits(in: .horizontal) {
+            buttonRow(symbols: true)
+            buttonRow(symbols: false)
+        }
+    }
+
+    private func buttonRow(symbols: Bool) -> some View {
         HStack(spacing: 6) {
             if let lan = monitor.lanURL(listener), listener.looksLikeHTTP {
-                smallButton("Phone link", help: "Copy \(lan), which opens on a phone on the same Wi-Fi") { monitor.copy(lan, note: "Copied \(lan)") }
+                pill("Phone link", symbols ? "iphone" : nil, help: "Copy \(lan), which opens on a phone on the same Wi-Fi") { monitor.copy(lan, note: "Copied \(lan)") }
             }
             if let fix = listener.fix, listener.scope.isExposed, fix.contains("`") {
-                smallButton("Copy fix", help: "Copy the fix as plain text") { monitor.copy(fix.replacingOccurrences(of: "`", with: ""), note: "Fix copied") }
+                pill("Copy fix", symbols ? "doc.on.doc" : nil, help: "Copy the fix as plain text") { monitor.copy(fix.replacingOccurrences(of: "`", with: ""), note: "Fix copied") }
             }
             if folder != nil {
-                smallButton("Terminal", help: "Open Terminal in the project folder") { monitor.openTerminal(listener) }
+                pill("Terminal", symbols ? "terminal" : nil, help: "Open Terminal in the project folder") { monitor.openTerminal(listener) }
             }
             if listener.scope.isExposed && listener.risk >= .warning {
-                smallButton(monitor.isExpected(listener) ? "Warn again" : "Ignore", help: monitor.isExpected(listener) ? "Flag this port again" : "This one is expected: stop flagging it in the menu bar and in notifications") { monitor.toggleExpected(listener) }
+                let expected = monitor.isExpected(listener)
+                pill(expected ? "Warn again" : "Ignore", symbols ? (expected ? "bell" : "bell.slash") : nil,
+                     help: expected ? "Flag this port again" : "This one is expected: stop flagging it in the menu bar and in notifications") { monitor.toggleExpected(listener) }
             }
         }
     }
 
-    private func smallButton(_ title: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.plain)
-            .font(.system(size: 11, weight: .medium))
-            .lineLimit(1)
-            .fixedSize()
-            .help(help)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.08)))
+    private func pill(_ title: String, _ symbol: String?, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
+                Text(title)
+            }
+        }
+        .buttonStyle(PillButtonStyle())
+        .help(help)
     }
 
-    private func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text)) ?? AttributedString(text)
+    /// Markdown with its `inline code` set on a faint background, so a flag reads as one unit.
+    private func inlineCode(_ text: String) -> AttributedString {
+        guard var result = try? AttributedString(markdown: text) else { return AttributedString(text) }
+        for run in result.runs where run.inlinePresentationIntent?.contains(.code) == true {
+            result[run.range].swiftUI.font = Style.code
+            result[run.range].swiftUI.backgroundColor = Color.primary.opacity(0.1)
+        }
+        return result
     }
 }
