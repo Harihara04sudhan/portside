@@ -17,33 +17,27 @@ usage: portside [port | words] [--exposed] [--json] [--no-color]
 Exit codes: 0 fine, 1 something reachable from the network needs a look, 2 usage or stop error.
 """
 
-var arguments = Array(CommandLine.arguments.dropFirst())
-@MainActor func flag(_ name: String) -> Bool {
-    guard let index = arguments.firstIndex(of: name) else { return false }
-    arguments.remove(at: index)
-    return true
-}
-
-if flag("--help") || flag("-h") {
-    print(usage)
-    exit(0)
-}
-let json = flag("--json")
-let exposedOnly = flag("--exposed")
-let force = flag("--force")
-let color = !flag("--no-color") && isatty(STDOUT_FILENO) == 1 && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
-let home = FileManager.default.homeDirectoryForCurrentUser.path
-
-@MainActor func paint(_ text: String, _ code: String) -> String { color ? "\u{1B}[\(code)m\(text)\u{1B}[0m" : text }
 @MainActor func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("portside: \(message)\n".utf8))
     exit(2)
 }
 
-if arguments.first == "stop" {
-    guard arguments.count == 2, let port = UInt16(arguments[1].trimmingCharacters(in: CharacterSet(charactersIn: ":"))) else {
-        fail("stop needs one port number")
-    }
+let invocation: Invocation
+do { invocation = try Invocation.parse(Array(CommandLine.arguments.dropFirst())) } catch { fail(error.message) }
+
+if invocation.action == .help {
+    print(usage)
+    exit(0)
+}
+let json = invocation.json
+let exposedOnly = invocation.exposedOnly
+let force = invocation.force
+let color = !invocation.noColor && isatty(STDOUT_FILENO) == 1 && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
+let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+@MainActor func paint(_ text: String, _ code: String) -> String { color ? "\u{1B}[\(code)m\(text)\u{1B}[0m" : text }
+
+if case .stop(let port) = invocation.action {
     let holders = Probe.listeners().filter { $0.port == port }
     guard !holders.isEmpty else { fail("nothing is listening on port \(port)") }
     var failed = false
@@ -62,7 +56,7 @@ if arguments.first == "stop" {
 
 var listeners = Probe.listeners()
 if exposedOnly { listeners = listeners.filter { $0.scope.isExposed } }
-let query = arguments.joined(separator: " ")
+guard case .list(let query, let queriedPort) = invocation.action else { exit(2) }
 listeners = Query.filter(listeners, query, portPrefix: false)
 let attention = listeners.contains { $0.scope.isExposed && $0.risk >= .warning }
 
@@ -75,7 +69,7 @@ if json {
 }
 
 if listeners.isEmpty {
-    if let port = UInt16(query) { print("Port \(port) is free.") }
+    if let queriedPort { print("Port \(queriedPort) is free.") }
     else if exposedOnly { print("Nothing is reachable from the network.") }
     else { print("Nothing matches.") }
     exit(0)
