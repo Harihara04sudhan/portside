@@ -294,6 +294,59 @@ func facts(
     }
 }
 
+@Suite struct Invocations {
+    func message(_ arguments: [String]) -> String? {
+        do {
+            _ = try Invocation.parse(arguments)
+            return nil
+        } catch {
+            return error.message
+        }
+    }
+
+    @Test func listsWithAQueryAndFlagsInAnyOrder() throws {
+        #expect(try Invocation.parse([]) == Invocation(action: .list(query: "", port: nil)))
+        #expect(try Invocation.parse(["--json", "next", "shop", "--exposed"])
+            == Invocation(action: .list(query: "next shop", port: nil), exposedOnly: true, json: true))
+        #expect(try Invocation.parse(["3000", "--no-color"]) == Invocation(action: .list(query: "3000", port: 3000), noColor: true))
+        #expect(try Invocation.parse([":5432"]).action == .list(query: ":5432", port: 5432))
+        #expect(try Invocation.parse(["65535"]).action == .list(query: "65535", port: 65535))
+    }
+
+    @Test func helpWinsOverEverythingElse() throws {
+        #expect(try Invocation.parse(["-h"]).action == .help)
+        #expect(try Invocation.parse(["stop", "--help"]).action == .help)
+    }
+
+    @Test func stopTakesOnePort() throws {
+        #expect(try Invocation.parse(["stop", "3000"]) == Invocation(action: .stop(port: 3000)))
+        #expect(try Invocation.parse(["--force", "stop", ":3000"]) == Invocation(action: .stop(port: 3000), force: true))
+        #expect(message(["stop"]) == "stop needs one port number, as in `portside stop 3000`")
+        #expect(message(["stop", "vite"]) == "stop needs one port number, as in `portside stop 3000`")
+        #expect(message(["stop", "3000", "3001"]) == "stop needs one port number, as in `portside stop 3000`")
+    }
+
+    // A typo in `portside --exposed` must not turn into a search that finds nothing and exits 0.
+    @Test(arguments: ["--exposd", "--bogus", "-x", "-", "--"])
+    func unknownOptionsAreUsageErrors(option: String) {
+        #expect(message([option]) == "unknown option \(option). Run `portside --help` for the options.")
+        #expect(message(["3000", option, "--json"]) != nil)
+    }
+
+    @Test(arguments: ["0", "65536", "99999", ":0", "123456789012345678901234567890"])
+    func numbersNoPortCanHaveAreUsageErrors(text: String) {
+        let digits = text.trimmingCharacters(in: CharacterSet(charactersIn: ":"))
+        let expected = "\(digits) is not a port number. Ports run from 1 to 65535."
+        #expect(message([text]) == expected)
+        #expect(message(["stop", text]) == expected)
+    }
+
+    @Test func wordsWithDigitsAreStillSearches() throws {
+        #expect(try Invocation.parse(["h2"]).action == .list(query: "h2", port: nil))
+        #expect(try Invocation.parse(["30", "00"]).action == .list(query: "30 00", port: nil))
+    }
+}
+
 @Suite struct Encoding {
     @Test func jsonSpellsOutEnums() throws {
         let listener = Assemble.make(pid: 7, port: 6379, addresses: ["0.0.0.0"], process: facts("redis-server", pid: 7))
