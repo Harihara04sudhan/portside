@@ -5,7 +5,7 @@ Thanks for helping. Bug reports, new server recognisers and fixes are all welcom
 ## Ground rules
 
 - `main` is protected. Every change goes through a pull request, and a maintainer reviews it before it merges. Direct pushes to `main` are blocked.
-- CI must pass: it builds the package, runs the tests, builds the app bundle and runs the CLI. A second job repeats that with Xcode 16.0, the oldest Xcode that `Package.swift` allows, so every change must still compile with Swift 6.0.
+- CI must pass: it builds the package, runs the tests, builds the app bundle and runs the CLI. A second job repeats that with Xcode 16.0, the oldest Xcode that `Package.swift` allows, so every change must still compile with Swift 6.0. A third repeats it with the newest Xcode on GitHub's runners.
 - Keep pull requests small and focused on one change. A short description of what changed and why is enough.
 - Portside makes no network requests and must stay that way. Pull requests that add telemetry, update checks or any outbound connection will not be merged.
 - No new dependencies without discussing it in an issue first. The project builds with Xcode or the Command Line Tools alone.
