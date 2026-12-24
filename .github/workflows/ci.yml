@@ -6,12 +6,36 @@ on:
   pull_request:
 
 jobs:
+  # Branch protection on main requires a check named "test", so this job keeps that name.
   test:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
+      - name: Build the app bundle
+        run: make app
+      - name: Smoke test the CLI
+        run: |
+          .build/release/portside --help
+          .build/release/portside --json > /dev/null
+
+  # Package.swift declares swift-tools-version 6.0, and Swift 6.0 first shipped in Xcode 16.0.
+  # Running the same steps with that Xcode keeps the manifest and the documented requirement true.
+  # If the tools version is raised, move this job to the first Xcode that ships the new one.
+  oldest-toolchain:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode 16.0
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.0.app
+          xcodebuild -version
+          swift --version
       - name: Build
         run: swift build
       - name: Test

@@ -5,14 +5,14 @@ Thanks for helping. Bug reports, new server recognisers and fixes are all welcom
 ## Ground rules
 
 - `main` is protected. Every change goes through a pull request, and a maintainer reviews it before it merges. Direct pushes to `main` are blocked.
-- CI must pass: it builds the package, runs the tests, builds the app bundle and runs the CLI.
+- CI must pass: it builds the package, runs the tests, builds the app bundle and runs the CLI. A second job repeats that with Xcode 16.0, the oldest Xcode that `Package.swift` allows, so every change must still compile with Swift 6.0.
 - Keep pull requests small and focused on one change. A short description of what changed and why is enough.
 - Portside makes no network requests and must stay that way. Pull requests that add telemetry, update checks or any outbound connection will not be merged.
 - No new dependencies without discussing it in an issue first. The project builds with Xcode or the Command Line Tools alone.
 
 ## Getting started
 
-You need macOS 14 or later and Xcode or the Command Line Tools.
+You need Xcode 16 or later. On macOS 14, Xcode 16 needs macOS 14.5 or later. The Command Line Tools alone can build Portside, but `make test` needs Xcode itself: without it, `swift test` stops at `no such module 'Testing'`.
 
 ```sh
 git clone https://github.com/Harihara04sudhan/portside.git

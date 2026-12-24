@@ -91,7 +91,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### Build from source
 
-This needs Xcode or the Command Line Tools (`xcode-select --install`). Portside has no dependencies, and a copy you build yourself is not blocked by macOS.
+This needs Xcode 16 or later, or the Command Line Tools for Xcode 16 or later (`xcode-select --install`). On macOS 14, both need macOS 14.5 or later. Portside has no dependencies, and a copy you build yourself is not blocked by macOS.
 
 ```sh
 git clone https://github.com/Harihara04sudhan/portside.git
@@ -99,7 +99,7 @@ cd portside
 make install
 ```
 
-This puts `Portside.app` in `~/Applications` and `portside` in `~/.local/bin` (see the note on `PATH` above). Use `make app` to build `build.noindex/Portside.app` without installing, and `make test` to run the tests.
+This puts `Portside.app` in `~/Applications` and `portside` in `~/.local/bin` (see the note on `PATH` above). Use `make app` to build `build.noindex/Portside.app` without installing. `make test` runs the tests and needs Xcode itself, because the Command Line Tools alone cannot build them.
 
 ## How it works
 
