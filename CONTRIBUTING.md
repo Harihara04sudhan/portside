@@ -5,14 +5,14 @@ Thanks for helping. Bug reports, new server recognisers and fixes are all welcom
 ## Ground rules
 
 - `main` is protected. Every change goes through a pull request, and a maintainer reviews it before it merges. Direct pushes to `main` are blocked.
-- CI must pass: it builds the package, runs the tests, builds the app bundle and runs the CLI. A second job repeats that with Xcode 16.0, the oldest Xcode that `Package.swift` allows, so every change must still compile with Swift 6.0. A third repeats it with the newest Xcode on GitHub's runners. A fourth builds the app bundle and runs the CLI with the Command Line Tools alone, in each version the runners have, without the tests.
+- CI must pass: it builds the package, runs the tests, builds the app bundle and runs the CLI. A second job repeats that with Xcode 16.0, the oldest Xcode that `Package.swift` allows, so every change must still compile with Swift 6.0. A third repeats it with the newest Xcode on GitHub's runners. A fourth builds the app bundle and runs the CLI with the Command Line Tools alone, for Xcode 16 and for Xcode 26, without the tests.
 - Keep pull requests small and focused on one change. A short description of what changed and why is enough.
 - Portside makes no network requests and must stay that way. Pull requests that add telemetry, update checks or any outbound connection will not be merged.
-- No new dependencies without discussing it in an issue first. The project builds with Xcode or the Command Line Tools alone.
+- No new dependencies without discussing it in an issue first. The project builds with Apple's developer tools alone.
 
 ## Getting started
 
-You need Xcode 16 or later. On macOS 14, Xcode 16 needs macOS 14.5 or later. The Command Line Tools alone can build Portside, but `make test` needs Xcode itself: without it, `swift test` stops at `no such module 'Testing'`.
+You need Xcode 16 or later. On macOS 14, Xcode 16 needs macOS 14.5 or later. Without Xcode, the Command Line Tools for Xcode 16 or Xcode 26 can build Portside, but not its tests: `swift test` stops at `no such module 'Testing'`, so `make test` needs Xcode itself. The Command Line Tools for Xcode 27 do not build the app, because only Xcode has the plugin behind SwiftUI's `@State` macro.
 
 ```sh
 git clone https://github.com/Harihara04sudhan/portside.git

@@ -91,7 +91,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### Build from source
 
-This needs Xcode 16 or later, or the Command Line Tools for Xcode 16 or later (`xcode-select --install`). On macOS 14, both need macOS 14.5 or later. Portside has no dependencies, and a copy you build yourself is not blocked by macOS.
+This needs Xcode 16 or later. Without Xcode, the Command Line Tools (`xcode-select --install`) are enough if they are the ones for Xcode 16 or Xcode 26. With the ones for Xcode 27, `make install` stops at `plugin for module 'SwiftUIMacros' not found`: SwiftUI's `@State` is a macro in the macOS 27 SDK, and only Xcode has the plugin for it. On macOS 14, Xcode 16 and its Command Line Tools need macOS 14.5 or later. Portside has no dependencies, and a copy you build yourself is not blocked by macOS.
 
 ```sh
 git clone https://github.com/Harihara04sudhan/portside.git

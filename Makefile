@@ -1,4 +1,5 @@
-# Builds with Xcode 16 or later, or its Command Line Tools. The tests need Xcode itself.
+# Builds with Xcode 16 or later, or with the Command Line Tools for Xcode 16 or Xcode 26.
+# The ones for Xcode 27 stop at the app. The tests need Xcode itself.
 # No dependencies.
 
 APP     := Portside

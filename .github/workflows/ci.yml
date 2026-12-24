@@ -70,14 +70,16 @@ jobs:
           .build/release/portside --help
           .build/release/portside --json > /dev/null
 
-  # The README says the Command Line Tools alone are enough to build and install. Each hosted
-  # image carries one version of them (16.4, 26.6 and 27.3 today), so this builds with each.
+  # The README says the Command Line Tools for Xcode 16 and Xcode 26 are enough to build and
+  # install. macos-15 has the 16.4 ones and macos-26 the 26.6 ones, so this builds with both.
   # There is no test step: without Xcode, swift test stops at "no such module 'Testing'".
+  # xcode-27 is left out on purpose. Its Command Line Tools (27.3) stop at the app's @State
+  # properties: the macOS 27 SDK makes @State a macro, and only Xcode has the plugin for it.
   command-line-tools:
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-15, macos-26, xcode-27]
+        image: [macos-15, macos-26]
     runs-on: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7
