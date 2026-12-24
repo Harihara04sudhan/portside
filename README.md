@@ -64,8 +64,8 @@ Get `Portside-0.1.0.zip` from the [latest release](https://github.com/Harihara04
 
 Portside is signed ad hoc and is not notarized, because the project has no paid Apple developer account. macOS blocks a downloaded copy the first time you open it. You only have to get past that once:
 
-- **macOS 15 and later:** open Portside and click Done on the warning (not Move to Trash). Then open System Settings, go to Privacy & Security, scroll down to the message about Portside and click Open Anyway.
-- **macOS 14:** Control-click the app, choose Open, then click Open in the dialog.
+- **macOS 15 and later:** open Portside and click Done on the warning (not Move to Trash). Then open System Settings, go to Privacy & Security, scroll down to the message about Portside and click Open Anyway. macOS then asks you to confirm once more and to enter your login password.
+- **macOS 14:** in Finder, Control-click the app, choose Open, then click Open in the dialog.
 
 If you are comfortable in Terminal, this clears the block instead:
 
@@ -73,18 +73,21 @@ If you are comfortable in Terminal, this clears the block instead:
 xattr -dr com.apple.quarantine /Applications/Portside.app
 ```
 
-Launch at Login is in the gear menu. Portside never checks for updates, because it makes no network requests, so watch this repository's releases to hear about new versions.
+The first time Portside runs, macOS asks whether it may send notifications. Allow them if you want to be told when a server becomes reachable from the network. Launch at Login is in the gear menu. Portside never checks for updates, because it makes no network requests, so watch this repository's releases to hear about new versions.
 
 The command line tool is a separate download. Use `curl`, because a copy downloaded with a browser is blocked the same way as the app:
 
 ```sh
 curl -LO https://github.com/Harihara04sudhan/portside/releases/download/v0.1.0/portside-cli-0.1.0.zip
-unzip portside-cli-0.1.0.zip
 mkdir -p ~/.local/bin
-mv portside ~/.local/bin/
+unzip -o portside-cli-0.1.0.zip -d ~/.local/bin
 ```
 
-Check that `~/.local/bin` is on your `PATH`.
+`~/.local/bin` is not on the default `PATH` on macOS. If your shell cannot find `portside`, add this line to `~/.zshrc` and open a new Terminal window:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
 
 ### Build from source
 
@@ -93,10 +96,10 @@ This needs Xcode or the Command Line Tools (`xcode-select --install`). Portside 
 ```sh
 git clone https://github.com/Harihara04sudhan/portside.git
 cd portside
-make install    # Portside.app into ~/Applications, the portside CLI into ~/.local/bin
+make install
 ```
 
-Or `make app` to build `build.noindex/Portside.app` without installing, and `make test` to run the tests.
+This puts `Portside.app` in `~/Applications` and `portside` in `~/.local/bin` (see the note on `PATH` above). Use `make app` to build `build.noindex/Portside.app` without installing, and `make test` to run the tests.
 
 ## How it works
 
