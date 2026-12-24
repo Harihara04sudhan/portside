@@ -70,16 +70,17 @@ jobs:
           .build/release/portside --help
           .build/release/portside --json > /dev/null
 
-  # The README says the Command Line Tools for Xcode 16 and Xcode 26 are enough to build and
-  # install. macos-15 has the 16.4 ones and macos-26 the 26.6 ones, so this builds with both.
-  # There is no test step: without Xcode, swift test stops at "no such module 'Testing'".
-  # xcode-27 is left out on purpose. Its Command Line Tools (27.3) stop at the app's @State
-  # properties: the macOS 27 SDK makes @State a macro, and only Xcode has the plugin for it.
+  # The README says the Command Line Tools alone are enough to build and install. Each hosted
+  # image carries one version of them (16.4, 26.6 and 27.3 today), so this builds with each.
+  # With the macOS 27 SDK, the 27.3 ones stop at the app's @State properties: that SDK makes
+  # @State a macro, and only Xcode has the plugin for it. The README has their users build
+  # against the macOS 26 SDK that those tools also carry, so the xcode-27 leg sets SDKROOT the
+  # same way. There is no test step, because the README sends the tests to Xcode.
   command-line-tools:
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-15, macos-26]
+        image: [macos-15, macos-26, xcode-27]
     runs-on: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7
@@ -90,6 +91,12 @@ jobs:
           swift --version
           # Every image has several Xcodes as well. Stop if the compiler still comes from one.
           test "$(xcrun --find swift)" = /Library/Developer/CommandLineTools/usr/bin/swift
+      - name: Use the macOS 26 SDK
+        if: matrix.image == 'xcode-27'
+        run: |
+          sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
+          xcrun --sdk "$sdk" --show-sdk-version
+          echo "SDKROOT=$sdk" >> "$GITHUB_ENV"
       - name: Build
         run: swift build
       - name: Build the app bundle
