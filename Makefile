@@ -1,4 +1,5 @@
-# Builds and tests with Xcode or the Command Line Tools. No dependencies.
+# Builds with Xcode 16 or later, or its Command Line Tools. The tests need Xcode itself.
+# No dependencies.
 
 APP     := Portside
 OUT     := build.noindex
