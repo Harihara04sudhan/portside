@@ -69,3 +69,30 @@ jobs:
         run: |
           .build/release/portside --help
           .build/release/portside --json > /dev/null
+
+  # The README says the Command Line Tools alone are enough to build and install. Each hosted
+  # image carries one version of them (16.4, 26.6 and 27.3 today), so this builds with each.
+  # There is no test step: without Xcode, swift test stops at "no such module 'Testing'".
+  command-line-tools:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select the Command Line Tools
+        run: |
+          sudo xcode-select -s /Library/Developer/CommandLineTools
+          pkgutil --pkg-info=com.apple.pkg.CLTools_Executables
+          swift --version
+          # Every image has several Xcodes as well. Stop if the compiler still comes from one.
+          test "$(xcrun --find swift)" = /Library/Developer/CommandLineTools/usr/bin/swift
+      - name: Build
+        run: swift build
+      - name: Build the app bundle
+        run: make app
+      - name: Smoke test the CLI
+        run: |
+          .build/release/portside --help
+          .build/release/portside --json > /dev/null
