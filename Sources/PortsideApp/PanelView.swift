@@ -33,8 +33,12 @@ struct PanelView: View {
             if isSnapshot {
                 content.padding(.bottom, 6)
             } else {
+                // As tall as the list, up to 520 points, and never squeezed. On macOS 26 and 27
+                // the menu bar window opens at the least height its content accepts, and a
+                // scroll view on its own accepts none, so the panel opened without the list.
                 ScrollView { content.padding(.bottom, 6) }
                     .frame(maxHeight: 520)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Divider().opacity(0.6)
             footer
