@@ -91,6 +91,19 @@ jobs:
         run: swift test
       - name: Build the app bundle
         run: make app
+      # The app has to stay up. A fault in a callback from macOS stops it within a second.
+      - name: Start the app
+        run: |
+          for start in 1 2 3; do
+            build.noindex/Portside.app/Contents/MacOS/Portside &
+            sleep 5
+            if ! kill $! 2>/dev/null; then
+              wait $! && status=0 || status=$?
+              echo "::error::Portside stopped within five seconds of start $start, with status $status"
+              exit 1
+            fi
+            wait $! || true
+          done
       - name: Smoke test the CLI
         run: |
           .build/release/portside --help
@@ -127,6 +140,19 @@ jobs:
         run: swift build
       - name: Build the app bundle
         run: make app
+      # The app has to stay up. A fault in a callback from macOS stops it within a second.
+      - name: Start the app
+        run: |
+          for start in 1 2 3; do
+            build.noindex/Portside.app/Contents/MacOS/Portside &
+            sleep 5
+            if ! kill $! 2>/dev/null; then
+              wait $! && status=0 || status=$?
+              echo "::error::Portside stopped within five seconds of start $start, with status $status"
+              exit 1
+            fi
+            wait $! || true
+          done
       - name: Smoke test the CLI
         run: |
           .build/release/portside --help
