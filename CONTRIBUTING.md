@@ -12,7 +12,13 @@ Thanks for helping. Bug reports, new server recognisers and fixes are all welcom
 
 ## Getting started
 
-You need Xcode 16 or later. On macOS 14, Xcode 16 needs macOS 14.5 or later. Without Xcode, the Command Line Tools for Xcode 16 or Xcode 26 can build Portside, but not its tests: `swift test` stops at `no such module 'Testing'`, so `make test` needs Xcode itself. The Command Line Tools for Xcode 27 build the app only against the macOS 26 SDK they also carry, because only Xcode has the plugin behind SwiftUI's `@State` macro in the macOS 27 SDK: set `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk` when you build with them.
+You need Xcode 16 or later. On macOS 14, Xcode 16 needs macOS 14.5 or later. Without Xcode, the Command Line Tools for Xcode 16, 26 or 27 can build Portside, and two of them can also run its tests:
+
+- The Command Line Tools for Xcode 16 build Portside and pass `make test`.
+- The ones for Xcode 26 build Portside, but not its tests: `swift test` stops at `no such module 'Testing'`, so `make test` needs Xcode there.
+- The ones for Xcode 27 build the app only against the macOS 26 SDK they also carry, because only Xcode has the plugin behind SwiftUI's `@State` macro in the macOS 27 SDK. Set `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk` when you build with them, and `make test` passes as well.
+
+This was last checked with the Command Line Tools 16.4, 26.6 and 27.3 on GitHub's runners.
 
 ```sh
 git clone https://github.com/Harihara04sudhan/portside.git

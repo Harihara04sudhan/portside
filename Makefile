@@ -1,5 +1,6 @@
 # Builds with Xcode 16 or later, or with the Command Line Tools for Xcode 16 or later.
-# The ones for Xcode 27 need their macOS 26 SDK: see the README. The tests need Xcode itself.
+# The ones for Xcode 27 need their macOS 26 SDK: see the README. The tests run with all of
+# these except the Command Line Tools for Xcode 26: see CONTRIBUTING.md.
 # No dependencies.
 
 APP     := Portside
