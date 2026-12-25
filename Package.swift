@@ -18,5 +18,6 @@ let package = Package(
         .executableTarget(name: "PortsideApp", dependencies: ["PortCore", "PortProbe"]),
         .testTarget(name: "PortCoreTests", dependencies: ["PortCore"]),
         .testTarget(name: "PortProbeTests", dependencies: ["PortCore", "PortProbe"]),
+        .testTarget(name: "PortsideAppTests", dependencies: ["PortCore", "PortsideApp"]),
     ]
 )

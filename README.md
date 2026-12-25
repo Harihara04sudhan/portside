@@ -60,7 +60,7 @@ Portside needs macOS 14 or later.
 
 ### Download
 
-Get `Portside-0.1.0.zip` from the [latest release](https://github.com/Harihara04sudhan/portside/releases/latest), unzip it and move `Portside.app` to your Applications folder. The downloads are universal builds for Apple silicon and Intel.
+Get `Portside-0.1.1.zip` from the [latest release](https://github.com/Harihara04sudhan/portside/releases/latest), unzip it and move `Portside.app` to your Applications folder. The downloads are universal builds for Apple silicon and Intel.
 
 Portside is signed ad hoc and is not notarized, because the project has no paid Apple developer account. macOS blocks a downloaded copy the first time you open it. You only have to get past that once:
 
@@ -78,9 +78,9 @@ The first time Portside runs, macOS asks whether it may send notifications. Allo
 The command line tool is a separate download. Use `curl`, because a copy downloaded with a browser is blocked the same way as the app:
 
 ```sh
-curl -LO https://github.com/Harihara04sudhan/portside/releases/download/v0.1.0/portside-cli-0.1.0.zip
+curl -LO https://github.com/Harihara04sudhan/portside/releases/download/v0.1.1/portside-cli-0.1.1.zip
 mkdir -p ~/.local/bin
-unzip -o portside-cli-0.1.0.zip -d ~/.local/bin
+unzip -o portside-cli-0.1.1.zip -d ~/.local/bin
 ```
 
 `~/.local/bin` is not on the default `PATH` on macOS. If your shell cannot find `portside`, add this line to `~/.zshrc` and open a new Terminal window:
