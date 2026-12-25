@@ -33,6 +33,7 @@ swift run portside --exposed
 | `Sources/PortsideApp` | The SwiftUI menu bar app. |
 | `Tests/PortCoreTests` | Unit tests with plain values. |
 | `Tests/PortProbeTests` | Tests against real loopback sockets and a real child process. |
+| `Tests/PortsideAppTests` | Layout tests of the menu bar panel. |
 
 ## Teaching Portside about a new server
 

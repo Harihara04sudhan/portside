@@ -245,7 +245,10 @@ final class Monitor {
 
     private func requestNotifications() {
         guard isBundled else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        // macOS answers on a queue of its own. Without `@Sendable`, Swift 6.0 and 6.1 take this
+        // closure to belong to the main actor, as its class does, and stop the app when it runs
+        // anywhere else.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { @Sendable _, _ in }
     }
 
     private func post(_ listener: Listener) {

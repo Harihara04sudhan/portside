@@ -35,6 +35,9 @@ struct PortsideApp: App {
                 .task { monitor.start() }
         }
         .menuBarExtraStyle(.window)
+        // The window takes its height from the panel, in both directions. Left to itself it
+        // grows with the list but stays tall when the list gets shorter (macOS 27).
+        .windowResizability(.contentSize)
     }
 }
 
