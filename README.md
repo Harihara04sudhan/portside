@@ -91,7 +91,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### Build from source
 
-This needs Xcode 16 or later. Without Xcode, the Command Line Tools (`xcode-select --install`) are enough if they are the ones for Xcode 16 or Xcode 26. With the ones for Xcode 27, `make install` stops at `plugin for module 'SwiftUIMacros' not found`: SwiftUI's `@State` is a macro in the macOS 27 SDK, and only Xcode has the plugin for it. On macOS 14, Xcode 16 and its Command Line Tools need macOS 14.5 or later. Portside has no dependencies, and a copy you build yourself is not blocked by macOS.
+This needs Xcode 16 or later, or the Command Line Tools for Xcode 16 or later (`xcode-select --install`). The Command Line Tools for Xcode 27 need one more step, described below. On macOS 14, Xcode 16 and its Command Line Tools need macOS 14.5 or later. Portside has no dependencies, and a copy you build yourself is not blocked by macOS.
 
 ```sh
 git clone https://github.com/Harihara04sudhan/portside.git
@@ -100,6 +100,12 @@ make install
 ```
 
 This puts `Portside.app` in `~/Applications` and `portside` in `~/.local/bin` (see the note on `PATH` above). Use `make app` to build `build.noindex/Portside.app` without installing. `make test` runs the tests and needs Xcode itself, because the Command Line Tools alone cannot build them.
+
+With the Command Line Tools for Xcode 27 and no Xcode, `make install` stops at `plugin for module 'SwiftUIMacros' not found`. SwiftUI's `@State` is a macro in the macOS 27 SDK, and only Xcode has the plugin for it. Those tools also carry the macOS 26 SDK, where `@State` needs no plugin, so build against that one:
+
+```sh
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk make install
+```
 
 ## How it works
 
