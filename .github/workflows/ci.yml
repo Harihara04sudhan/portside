@@ -72,3 +72,81 @@ jobs:
         run: |
           .build/release/portside --help
           .build/release/portside --json > /dev/null
+
+  # The README asks for Xcode 16 "or later", and the two jobs above stop at 16.4. This one runs
+  # the same steps with the newest released Xcode a hosted image has. Today that is 27.3, which
+  # only the xcode-27 image carries. Move this job when GitHub adds a newer release.
+  newest-xcode:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode 27.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          xcodebuild -version
+          swift --version
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
+      - name: Build the app bundle
+        run: make app
+      # The app has to stay up. A fault in a callback from macOS stops it within a second.
+      - name: Start the app
+        run: |
+          for start in 1 2 3; do
+            build.noindex/Portside.app/Contents/MacOS/Portside &
+            sleep 5
+            if ! kill $! 2>/dev/null; then
+              wait $! && status=0 || status=$?
+              echo "::error::Portside stopped within five seconds of start $start, with status $status"
+              exit 1
+            fi
+            wait $! || true
+          done
+      - name: Smoke test the CLI
+        run: |
+          .build/release/portside --help
+          .build/release/portside --json > /dev/null
+
+  # The README says the Command Line Tools for Xcode 16 and Xcode 26 are enough to build and
+  # install. macos-15 has the 16.4 ones and macos-26 the 26.6 ones, so this builds with both.
+  # There is no test step: without Xcode, swift test stops at "no such module 'Testing'".
+  # xcode-27 is left out on purpose. Its Command Line Tools (27.3) stop at the app's @State
+  # properties: the macOS 27 SDK makes @State a macro, and only Xcode has the plugin for it.
+  command-line-tools:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-15, macos-26]
+    runs-on: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select the Command Line Tools
+        run: |
+          sudo xcode-select -s /Library/Developer/CommandLineTools
+          pkgutil --pkg-info=com.apple.pkg.CLTools_Executables
+          swift --version
+          # Every image has several Xcodes as well. Stop if the compiler still comes from one.
+          test "$(xcrun --find swift)" = /Library/Developer/CommandLineTools/usr/bin/swift
+      - name: Build
+        run: swift build
+      - name: Build the app bundle
+        run: make app
+      # The app has to stay up. A fault in a callback from macOS stops it within a second.
+      - name: Start the app
+        run: |
+          for start in 1 2 3; do
+            build.noindex/Portside.app/Contents/MacOS/Portside &
+            sleep 5
+            if ! kill $! 2>/dev/null; then
+              wait $! && status=0 || status=$?
+              echo "::error::Portside stopped within five seconds of start $start, with status $status"
+              exit 1
+            fi
+            wait $! || true
+          done
+      - name: Smoke test the CLI
+        run: |
+          .build/release/portside --help
+          .build/release/portside --json > /dev/null
