@@ -99,7 +99,7 @@ cd portside
 make install
 ```
 
-This puts `Portside.app` in `~/Applications` and `portside` in `~/.local/bin` (see the note on `PATH` above). Use `make app` to build `build.noindex/Portside.app` without installing. `make test` runs the tests and needs Xcode itself, because the Command Line Tools alone cannot build them.
+This puts `Portside.app` in `~/Applications` and `portside` in `~/.local/bin` (see the note on `PATH` above). Use `make app` to build `build.noindex/Portside.app` without installing. `make test` runs the tests. It works with Xcode, and with the Command Line Tools for Xcode 16. With the ones for Xcode 26 it stops at `no such module 'Testing'`, so run the tests with Xcode there. With the ones for Xcode 27 it needs the same `SDKROOT` as `make install` below.
 
 With the Command Line Tools for Xcode 27 and no Xcode, `make install` stops at `plugin for module 'SwiftUIMacros' not found`. SwiftUI's `@State` is a macro in the macOS 27 SDK, and only Xcode has the plugin for it. Those tools also carry the macOS 26 SDK, where `@State` needs no plugin, so build against that one:
 
