@@ -23,6 +23,8 @@ struct PanelView: View {
     }
     @State private var openGroups: Set<String> = []
     @State private var showSystem = false
+    /// The line the arrow keys are on: a listener's id, a folded group or the macOS section.
+    @State private var selection: String?
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -36,19 +38,31 @@ struct PanelView: View {
                 // As tall as the list, up to 520 points, and never squeezed. On macOS 26 and 27
                 // the menu bar window opens at the least height its content accepts, and a
                 // scroll view on its own accepts none, so the panel opened without the list.
-                ScrollView { content.padding(.bottom, 6) }
-                    .frame(maxHeight: 520)
-                    .fixedSize(horizontal: false, vertical: true)
+                ScrollViewReader { proxy in
+                    ScrollView { content.padding(.bottom, 6) }
+                        .onChange(of: selection) { _, line in
+                            if let line { proxy.scrollTo(line) }
+                        }
+                }
+                .frame(maxHeight: 520)
+                .fixedSize(horizontal: false, vertical: true)
             }
             Divider().opacity(0.6)
             footer
         }
         .frame(width: 400)
+        // The search field has the focus, so the arrow keys come here from it.
+        .onKeyPress(.downArrow) { move(by: 1) }
+        .onKeyPress(.upArrow) { move(by: -1) }
+        .onChange(of: query) { selection = nil }
         .onAppear {
             monitor.panelOpen = true
             searchFocused = true
         }
-        .onDisappear { monitor.panelOpen = false }
+        .onDisappear {
+            monitor.panelOpen = false
+            selection = nil
+        }
     }
 
     // MARK: Header and search
@@ -134,24 +148,122 @@ struct PanelView: View {
         .padding(.bottom, 10)
     }
 
-    /// Enter on a query that matches one port opens it.
+    /// Enter acts on the line the arrow keys are on. Without one, a query that matches one
+    /// port opens it in the browser, and otherwise the first match shows its details.
     private func openSingleMatch() {
+        if let selection {
+            activate(selection)
+            return
+        }
         let matches = Query.filter(monitor.listeners, query)
         if matches.count == 1, let only = matches.first, only.looksLikeHTTP { monitor.open(only) }
         else if let first = matches.first { expanded = first.id }
+    }
+
+    // MARK: Keyboard
+
+    /// Keys for the lines that are not a listener.
+    static let systemLine = "section:system"
+    static func groupLine(_ label: String) -> String { "group:\(label)" }
+
+    /// The lines the arrow keys step through, top to bottom, as the panel draws them: every
+    /// listener row on screen, every folded group and the macOS section. Rows inside a closed
+    /// group or a folded section are not on screen, so they are skipped.
+    static func lines(_ listeners: [Listener], query: String, openGroups: Set<String>, showSystem: Bool,
+                      isExpected: (Listener) -> Bool) -> [String] {
+        let (attention, rest) = split(listeners, isExpected: isExpected)
+        var lines = attention.map(\.id)
+        for kind in Kind.allCases {
+            let members = rest.filter { $0.kind == kind }
+            if members.isEmpty { continue }
+            var grouped: [String] {
+                folds(members, query: query).flatMap { fold -> [String] in
+                    switch fold {
+                    case .rows(let items): items.map(\.id)
+                    case .group(let label, let items): [groupLine(label)] + (openGroups.contains(label) ? items.map(\.id) : [])
+                    }
+                }
+            }
+            if kind == .system && query.isEmpty {
+                lines.append(systemLine)
+                if showSystem { lines += grouped }
+            } else if kind == .devServer {
+                lines += members.map(\.id)
+            } else {
+                lines += grouped
+            }
+        }
+        return lines
+    }
+
+    private var lines: [String] {
+        Self.lines(filtered, query: query, openGroups: openGroups, showSystem: showSystem, isExpected: monitor.isExpected)
+    }
+
+    /// Steps the selection, staying put at either end. The first press from nowhere lands on
+    /// the first line going down, or the last going up.
+    private func move(by step: Int) -> KeyPress.Result {
+        let lines = self.lines
+        guard !lines.isEmpty else { return .ignored }
+        if let selection, let index = lines.firstIndex(of: selection) {
+            self.selection = lines[min(max(index + step, 0), lines.count - 1)]
+        } else {
+            selection = step > 0 ? lines.first : lines.last
+        }
+        return .handled
+    }
+
+    /// Enter on a row shows or hides its details; on a fold it opens or closes it.
+    private func activate(_ line: String) {
+        if line == Self.systemLine {
+            animate { showSystem.toggle() }
+        } else if line.hasPrefix("group:") {
+            let label = String(line.dropFirst("group:".count))
+            animate {
+                if openGroups.contains(label) { openGroups.remove(label) } else { openGroups.insert(label) }
+            }
+        } else {
+            animate { expanded = expanded == line ? nil : line }
+        }
+    }
+
+    /// Selected lines get the same faint fill as a line under the pointer.
+    private func selectionFill(_ line: String) -> Color {
+        Color.primary.opacity(selection == line ? 0.06 : 0)
     }
 
     // MARK: Sections
 
     private var filtered: [Listener] { Query.filter(monitor.listeners, query) }
 
+    /// The listeners that need a look, then the rest.
+    static func split(_ listeners: [Listener], isExpected: (Listener) -> Bool) -> (attention: [Listener], rest: [Listener]) {
+        let attention = listeners.filter { $0.scope.isExposed && $0.risk >= .warning && !isExpected($0) }
+        let rest = listeners.filter { item in !attention.contains { $0.id == item.id } }
+        return (attention, rest)
+    }
+
+    enum Fold {
+        case rows([Listener])
+        case group(label: String, items: [Listener])
+    }
+
+    /// Three or more ports of the same service, app or macOS process fold into one group,
+    /// unless a search is under way. The order follows the first port of each label.
+    static func folds(_ members: [Listener], query: String) -> [Fold] {
+        let order = members.reduce(into: [String]()) { if !$0.contains($1.label) { $0.append($1.label) } }
+        return order.map { label in
+            let items = members.filter { $0.label == label }
+            return items.count >= 3 && query.isEmpty ? .group(label: label, items: items) : .rows(items)
+        }
+    }
+
     @ViewBuilder private var content: some View {
         let listeners = filtered
         if listeners.isEmpty {
             empty
         } else {
-            let attention = listeners.filter { $0.scope.isExposed && $0.risk >= .warning && !monitor.isExpected($0) }
-            let rest = listeners.filter { item in !attention.contains { $0.id == item.id } }
+            let (attention, rest) = Self.split(listeners, isExpected: monitor.isExpected)
             VStack(alignment: .leading, spacing: 0) {
                 if !attention.isEmpty {
                     let worst = attention.map(\.risk).max() ?? .warning
@@ -228,22 +340,22 @@ struct PanelView: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(showSystem ? "Expanded" : "Collapsed")
-        .padding(.horizontal, Style.gutter)
-        .padding(.top, 14)
-        .padding(.bottom, 5)
+        .padding(.horizontal, Style.gutter - Style.inset)
+        .padding(.vertical, 3)
+        .background(selectionFill(Self.systemLine), in: .rect(cornerRadius: Style.cardRadius, style: .continuous))
+        .padding(.horizontal, Style.inset)
+        .padding(.top, 11)
+        .padding(.bottom, 2)
+        .id(Self.systemLine)
         if showSystem { grouped(members) }
     }
 
     /// Three or more ports of the same service, app or macOS process fold into one row.
     @ViewBuilder private func grouped(_ members: [Listener]) -> some View {
-        let counts = Dictionary(grouping: members, by: \.label).mapValues(\.count)
-        let order = members.reduce(into: [String]()) { if !$0.contains($1.label) { $0.append($1.label) } }
-        ForEach(order, id: \.self) { label in
-            let items = members.filter { $0.label == label }
-            if (counts[label] ?? 0) >= 3 && query.isEmpty {
-                groupRow(label: label, items: items)
-            } else {
-                ForEach(items) { row($0) }
+        ForEach(Array(Self.folds(members, query: query).enumerated()), id: \.offset) { _, fold in
+            switch fold {
+            case .rows(let items): ForEach(items) { row($0) }
+            case .group(let label, let items): groupRow(label: label, items: items)
             }
         }
     }
@@ -273,12 +385,15 @@ struct PanelView: View {
                     }
                     Spacer()
                 }
-                .padding(.horizontal, Style.gutter)
+                .padding(.horizontal, 8)
                 .padding(.vertical, 6)
+                .background(selectionFill(Self.groupLine(label)), in: .rect(cornerRadius: Style.cardRadius, style: .continuous))
+                .padding(.horizontal, Style.inset)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityValue(open ? "Expanded" : "Collapsed")
+            .id(Self.groupLine(label))
             if open { ForEach(items) { row($0, indent: true) } }
         }
     }
@@ -289,10 +404,12 @@ struct PanelView: View {
             expanded: expanded == listener.id,
             highlighted: highlighted,
             indent: indent,
+            selected: selection == listener.id,
             toggle: {
                 animate { expanded = expanded == listener.id ? nil : listener.id }
             }
         )
+        .id(listener.id)
     }
 
     /// Folding and unfolding is a short ease, or instant when the user has asked for less motion.
