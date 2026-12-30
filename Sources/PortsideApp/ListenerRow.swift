@@ -8,6 +8,8 @@ struct ListenerRow: View {
     let expanded: Bool
     let highlighted: Bool
     let indent: Bool
+    /// The arrow keys are on this row: it looks as it does under the pointer.
+    var selected = false
     let toggle: () -> Void
     @State private var hovering = false
     @State private var confirmStop = false
@@ -32,11 +34,12 @@ struct ListenerRow: View {
     /// A listener that needs a look keeps its tinted, outlined card whether or not it is open.
     @ViewBuilder private var card: some View {
         let shape = RoundedRectangle(cornerRadius: Style.cardRadius, style: .continuous)
+        let lit = hovering || selected
         if highlighted {
-            shape.fill(tint.opacity(hovering ? 0.13 : 0.09))
-                .overlay(shape.strokeBorder(tint.opacity(0.32), lineWidth: 1))
+            shape.fill(tint.opacity(lit ? 0.13 : 0.09))
+                .overlay(shape.strokeBorder(tint.opacity(selected ? 0.6 : 0.32), lineWidth: 1))
         } else {
-            shape.fill(Color.primary.opacity(expanded ? 0.06 : hovering ? 0.045 : 0))
+            shape.fill(Color.primary.opacity(expanded ? (selected ? 0.09 : 0.06) : selected ? 0.06 : hovering ? 0.045 : 0))
         }
     }
 
@@ -75,6 +78,7 @@ struct ListenerRow: View {
             .buttonStyle(.plain)
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             .accessibilityHint("Shows details and actions")
+            .accessibilityAddTraits(selected ? .isSelected : [])
             if showActions { actions }
         }
         .padding(.horizontal, 8)

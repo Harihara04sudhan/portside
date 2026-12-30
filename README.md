@@ -24,7 +24,7 @@ Portside puts all of it one click away and tells you when something becomes reac
 - Lists every listening TCP port, grouped into dev servers, services and tools, apps, and macOS. Each row shows the port, what is running (Vite, Next.js, Jupyter, PostgreSQL, Ollama and about 50 more are recognised from their command line), the project folder it was started from, its memory and its uptime.
 - Flags anything bound to `0.0.0.0`, `::` or a network interface, ranks it (Redis, Ollama, Jupyter, MongoDB and remote desktop tools are high or warning, AirPlay and Handoff are expected notices), says why in one sentence, and gives the exact fix for that server, such as `next dev -H 127.0.0.1` or `bind 127.0.0.1 -::1`.
 - Sends a notification when a server starts listening on the network, so a stray `--host` is caught the moment it happens. Ports you mean to share can be marked as expected.
-- Type a port number to see who holds it, or "Port 3000 is free". Type a word to filter by framework, project or process.
+- Type a port number to see who holds it, or "Port 3000 is free". Type a word to filter by framework, project or process. The arrow keys move through the list, and Return shows a row's details or opens a folded group.
 - Open in the browser, copy the URL, show the project in Finder, open Terminal there, or copy a link that works from a phone on the same Wi-Fi.
 - Stop a server with SIGTERM, and offer SIGKILL if it is still running three seconds later. Before any signal, Portside checks that the pid still belongs to the same process (by its start time), so a reused pid never takes down something else.
 - Shows whether the macOS firewall is on.

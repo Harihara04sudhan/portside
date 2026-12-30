@@ -46,3 +46,40 @@ import Testing
         #expect(heights(devServers: 40).least == heights(devServers: 80).least)
     }
 }
+
+/// The lines the arrow keys step through, in the sample the screenshots use.
+@Suite @MainActor struct KeyboardLines {
+    private let sample = Assemble.sorted(Snapshot.sample())
+
+    private func lines(query: String = "", openGroups: Set<String> = [], showSystem: Bool = false) -> [String] {
+        PanelView.lines(Query.filter(sample, query), query: query, openGroups: openGroups,
+                        showSystem: showSystem, isExpected: { _ in false })
+    }
+
+    /// Top to bottom as drawn: the exposed Jupyter first, then dev servers, services, the folded
+    /// group of Visual Studio Code ports and the folded macOS section.
+    @Test func followTheDrawnOrder() {
+        #expect(lines() == [
+            "4120:8888",
+            "3977:3000", "3981:5173", "4402:8000",
+            "812:5432", "815:6379", "1203:11434",
+            PanelView.groupLine("Visual Studio Code"),
+            PanelView.systemLine,
+        ])
+    }
+
+    /// Opening a fold puts its rows straight after it.
+    @Test func openFoldsShowTheirRows() throws {
+        let open = lines(openGroups: ["Visual Studio Code"], showSystem: true)
+        let group = try #require(open.firstIndex(of: PanelView.groupLine("Visual Studio Code")))
+        #expect(Array(open[(group + 1)...(group + 4)]) == ["2210:49611", "2210:49612", "2210:49613", "2210:49614"])
+        let system = try #require(open.firstIndex(of: PanelView.systemLine))
+        #expect(Set(open[(system + 1)...]) == ["640:5000", "640:7000"])
+    }
+
+    /// While searching nothing is folded, so every match is a line of its own.
+    @Test func searchUnfoldsEverything() {
+        #expect(lines(query: "Visual") == ["2210:49611", "2210:49612", "2210:49613", "2210:49614"])
+        #expect(lines(query: "ControlCenter").sorted() == ["640:5000", "640:7000"])
+    }
+}
